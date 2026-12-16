@@ -9,7 +9,7 @@ ENGINE_SRC  = wfst.cpp symbols.cpp
 GRAMMAR_SRC = addresses.cpp names.cpp states.cpp phones.cpp proper.cpp \
               numbers.cpp money.cpp dates.cpp decades.cpp abbrev.cpp letters.cpp \
               ranges.cpp telephone.cpp decimals.cpp fractions.cpp times.cpp \
-              measures.cpp
+              measures.cpp sales.cpp
 LIB_SRC     = $(ENGINE_SRC) $(GRAMMAR_SRC) text.cpp classify.cpp normalizer.cpp \
               report.cpp
 HDRS        = $(wildcard *.h)
@@ -28,7 +28,7 @@ vpath %.cpp . $(SCALPEL_DIR)
 LIB_OBJ = $(addprefix $(OBJDIR)/,$(notdir $(LIB_SRC:.cpp=.o) $(SCALPEL_SRC:.cpp=.o)))
 
 TESTS = wfst_tests number_tests money_date_tests quantity_tests clock_tests \
-        lexical_tests pipeline_tests
+        lexical_tests pipeline_tests sales_tests
 
 .PHONY: all test eval clean
 
@@ -52,7 +52,8 @@ sayso: $(OBJDIR)/sayso_main.o $(LIB_OBJ)
 # ── Decimal, fraction and measure grammars, with round-trip properties ───────
 # ── Clock times, with round-trip properties ──────────────────────────────────
 # ── Decades, abbreviations, acronyms, Roman numerals and ranges ──────────────
-# ── Tokeniser bridge, CLASSIFY and end-to-end normalisation ──────────────────
+# ── Tokeniser bridge, CLASSIFY and end-to-end normalisation ────────────────
+# ── Sales speech, and the default output it must not disturb ─────────────────
 #
 # Each test binary links the whole library rather than the subset it uses. The
 # subsets were a maintenance burden that bought nothing once the objects were
