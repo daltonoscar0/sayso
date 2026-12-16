@@ -11,9 +11,9 @@
 # wrong on purpose; each is a limitation the README lists, and they are in the
 # file so that the score counts them rather than hiding them.
 #
-# These are the author's own cases and are not a held-out set. A number
-# measured on them says the grammar does what its author meant, which is worth
-# knowing and is not an accuracy figure.
+# These rows were written alongside the grammar and are not a held-out set. A
+# number measured on them says whether the grammar does what it was meant to
+# do, which is worth knowing and is not accuracy.
 
 # ---- the eight the feature was asked for ------------------------------------
 two fifty a month	$250 a month	a rate is money whatever else it looks like

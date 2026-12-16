@@ -15,6 +15,20 @@ make -C .. eval      # builds generate_slice and sayso_eval
 Output is sentence-level and per-class accuracy in both directions, a sample of mismatches,
 and two throughput numbers.
 
+Two smaller harnesses sit beside it, both pure Python with no dependencies:
+
+```bash
+./score_sales.py ../tests/data/sales_cases.tsv   # a sales TSV: spoken <TAB> expected
+./check_default_unchanged.sh main                # --domain general has not moved a byte
+```
+
+`score_sales.py` splits its misses in two, a confident wrong price against a figure left
+alone, because the sales domain is built on the rule that the second is the error worth
+having; see the README's [Sales speech](../README.md#sales-speech) section.
+`check_default_unchanged.sh` builds the binary at a ref and the one in the working tree and
+sweeps both over every input string the suites and slices carry, in both directions and every
+flag combination that is not `--domain`.
+
 ## The slice
 
 `sayso_eval` reads `data/google_tn_slice.tsv` by default, or any path given as an argument, so

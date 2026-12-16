@@ -51,6 +51,11 @@ Nine of the seventeen are bidirectional. The other eight (`RANGE`, `ABBREV`, `LE
 [One-directional classes](#one-directional-classes) for why that is a property of those
 classes rather than a hole in the design.
 
+An eighteenth, `SALES`, is opt-in and writes only: `--domain sales` reads the figures a
+salesperson says and a page never writes, `two fifty a month` as `$250 a month`. It is not in
+the count above because it is not on by default and never will be; see
+[Sales speech](#sales-speech).
+
 ---
 
 ## How it works
@@ -229,6 +234,11 @@ So the registry carries a flag, and `classify()` skips those grammars when asked
 is not a second grammar and not a weakening of the rule; each machine is still written once
 and still inverted for everything else. It records that a *class* is one-directional.
 
+`SALES` carries the mirror of that flag and the same argument run the other way. Reading `two
+fifty` back into `$250` is inverse normalisation; there is no verbalisation to be its other
+half, because nothing about `$250` says a voice elided anything, and the reading a voice gives
+a written amount is what `--style phone` already is.
+
 Only classes with an English written side need it. `RANGE` joins them for a related reason:
 `5-10` spoken as "five to ten" is normalisation, but "five to ten" written as `5-10` changes
 the sentence's syntax rather than its spelling, "increased from five to ten percent" would
@@ -266,7 +276,7 @@ what ITN will accept. Ordinal suffix agreement is the clearest case: the machine
 No external libraries. No build system required, though there is a Makefile.
 
 ```bash
-make          # sayso + all seven test binaries
+make          # sayso + all eight test binaries
 make test     # build and run the suite
 ```
 
@@ -382,6 +392,165 @@ echo 'Born 1999-12-25, she paid £3.' | ./sayso normalize --direction tts --expl
  [.] PLAIN -> [.]
 Born december twenty-fifth nineteen ninety-nine, she paid three pounds.
 ```
+
+### Sales speech
+
+A salesperson says figures a page never writes. `--domain sales` reads them, in the ITN
+direction only, and `--domain general` is the default and unchanged.
+
+```bash
+echo 'two fifty a month' | ./sayso normalize --direction itn --domain sales
+```
+
+| spoken | `--domain general` | `--domain sales` |
+|---|---|---|
+| two fifty a month | `2:50 a month` | **`$250 a month`** |
+| five hundred down and two fifty a month | `500 down and 2:50 a month` | **`$500 down and $250 a month`** |
+| we can do it for twelve four | `we can do it for 12 4` | **`we can do it for $12400`** |
+| twenty two hundred square feet | `20 200 sq ft` | **`2200 sq ft`** |
+| twenty-two hundred square feet | `22:00 square feet` | **`2200 sq ft`** |
+| about two grand off | `about 2 grand off` | **`about $2000 off`** |
+| the rebate is fifteen hundred dollars | `the rebate is 1500 dollars` | **`the rebate is $1500`** |
+| call me at five one six five five five oh one two eight | `call me at 5 1 6 5 5 5:01 2 8` | **`call me at 516-555-0128`** |
+
+And the figures that are not prices, which it has to leave where they are:
+
+| spoken | `--domain sales` |
+|---|---|
+| meet me at two fifty | `meet me at 2:50` |
+| see you at eight thirty | `see you at 8:30` |
+| we can be there between eight and ten | `we can be there between 8 and 10` |
+| it was built in nineteen ninety nine | `it was built in 1999` |
+| it's a sixteen seer two unit | `it's a 16 seer 2 unit` |
+| you get ten percent off | `you get 10% off` |
+
+Four figures and four cues do all of it. The figures are a hundreds compound (`fifteen
+hundred`, `twenty two hundred`), a pair with the scale word left out (`two fifty`, `twelve
+four`), `grand`, and ten digits said one at a time. Each is written in the same algebra as
+every other grammar here and inverted from the same machine.
+
+#### How a figure is known to be money
+
+What a figure *means* is not in the figure. `two fifty` is $250 in a quote and ten to three on
+a calendar, and the evidence is in the words beside it. A Sayso grammar sees only its own span,
+so the cue goes **inside** the span, which is the answer
+[ADDRESS and NAME already give](#reading-the-abbreviation-both-ways) by claiming the street
+name in front of the suffix and the surname behind the title. A cued branch reads `" a month"`
+or `"do it for "` itself, and the classifier's lattice then prices a price against a clock
+exactly as it prices `MONEY` against `CARDINAL`. Nothing new was needed in the engine or in
+CLASSIFY.
+
+Cues come in two strengths, and the difference is a claim about English rather than about
+these particular strings:
+
+- **strong** — `a month`, `per month`, `down`, `off`, `each`, `installed`, `comes out to`,
+  `goes for`, `priced at`. Nothing but money is quoted per month, taken off, or put down, so
+  a strong cue settles its figure on its own.
+- **weak** — `for`, `do it for`. A figure behind "for" is as often a time, a count or a
+  duration as a price.
+
+`off` and `down` take a figure of three digits and no smaller, because both are ordinary
+English particles as well as sales cues: without the guard, `take two off the top` came out
+`take $2 off the top`.
+
+#### Ambiguity is refused, not guessed
+
+A wrong price is worse than an unformatted one. Where the cues conflict or run out, the span
+comes back as the words that were said and `--explain` names both readings:
+
+```bash
+echo "it's fourteen ninety nine a month" | ./sayso normalize --direction itn --domain sales --explain
+```
+```
+ [it's] PLAIN -> [it's]
+ [fourteen ninety nine a month] AMBIGUOUS -> [fourteen ninety nine a month] ($14.99 or $1499)
+it's fourteen ninety nine a month
+```
+
+| spoken | candidates |
+|---|---|
+| it's fourteen ninety nine a month | `$14.99` or `$1499` |
+| we can do it for eight thirty | `$830` or `8:30` |
+
+Three things get refused: a figure with two sales readings of the same span, a figure under a
+*weak* cue that is also a well-formed clock time, and a figure that continues a number already
+being said (`a hundred and fifty grand`, whose tail the grammar would otherwise write as
+`$50000`).
+
+The refusal is the one piece of this that is not a transducer, and it is a pass over the
+finished segments for a reason worth stating: a best-path decoder returns the cheapest path
+and has no way to say *these two are too close to call*. The pass reads
+`Analysis::considered`, the readings the classifier already hands back for the pipeline
+contract, so it adds no state and no second copy of the weighting scheme. It is the
+contextual reranking [Next steps](#next-steps) has always described, done with a handful of
+lexical cues instead of a model.
+
+The two readings of `fourteen ninety nine` reach that pass because they come from two
+grammars. `apply_prefixes` returns the best path for a prefix and not every path, so one
+grammar answers once per span, and a second reading of one span needs a second registry entry.
+Both carry `SemioticClass::SALES`, because they are two readings of one decision.
+
+#### Known limitations
+
+- **A round-ten cents price is written as whole dollars.** `two fifty` is `$250`, never
+  `$2.50`, and `nine ninety` is `$990`. The cents reading is offered only where the cents are
+  not a round ten, because `$14.99` has one spoken form and `$2.50` has a second one that says
+  "dollars". This is the judgement the whole feature turns on and it is wrong for every
+  genuine `$2.50`.
+- **A two-digit discount is left alone.** `twenty off` stays `20 off`, because `take twenty
+  off` is as often a count as a price.
+- **A bare pair with no cue anywhere keeps the general reading.** `model number two fifty` is
+  `model number 2:50` and `room two fourteen` is `room 2:14`. The domain adds cues, not
+  context; with nothing to read, the general grammars decide, and for a bare pair they decide
+  on a clock.
+- **A weak cue is only read in front of the figure.** `two fifty for the pair` keeps the clock,
+  because `for` behind a figure is not in any table.
+- **The tail of a British-style number is refused, not repaired.** `a hundred and fifty grand`
+  comes back unchanged. The cardinal grammar reads no part of `a hundred`, so the figure is
+  already lost before the sales branches see it; the pass can decline to make it worse and
+  cannot write the figure that was meant.
+- **Ten digit-words in a row are a telephone number.** Nothing says they could not be ten of
+  something else. Shorter runs are left alone, since the grouping of a seven-digit number is
+  genuinely lost in speech.
+- **Prices stop at 999,999** and the currency is the dollar only.
+
+#### Accuracy
+
+`tests/data/sales_cases.tsv` is 70 hand-written rows, scored with
+`./eval/score_sales.py tests/data/sales_cases.tsv`: **66/70, with 0 of the 4 misses a
+confident wrong price**. Every miss is one of the limitations above, and all four are in the
+file precisely so the score counts them.
+
+**That number is not a held-out result and must not be read as one.** The rows were written
+alongside the grammar and against the same intuitions, so what they measure is whether the
+grammar does what it was meant to do, which is worth knowing and is not accuracy. A score on
+a set written independently of the implementation belongs here:
+
+| set | n | correct | of which wrong prices |
+|---|---:|---:|---:|
+| `tests/data/sales_cases.tsv`, written alongside the grammar | 70 | 94.3% | 0 |
+| _held-out set, written independently_ | _TBD_ | _TBD_ | _TBD_ |
+
+The split between the two kinds of miss is the number to watch rather than the total. The
+feature is built on *a wrong price is worse than an unformatted one*, so the left-alone column
+can be traded for coverage and the wrong-price column cannot: a run with more wrong prices
+than the last one is a regression even where its total is higher.
+
+#### The default does not move
+
+Other front ends compile this source, so `--domain general` output is byte-identical in both
+directions, and that is checked rather than asserted:
+
+```bash
+./eval/check_default_unchanged.sh main
+```
+
+It builds the binary at a ref and the binary in the working tree, sweeps both over every input
+string the test suites and corpus slices carry — 30,585 of them — in both directions and every
+flag combination that is not `--domain`, `--json` included, and compares byte for byte. All
+ten sweeps are identical. `sales_tests.cpp` carries the part that fits in a test: the speaking
+direction is the same in both domains, and no span under `Domain::General` can carry a class
+only the sales grammars have.
 
 ### What each class covers
 
@@ -934,7 +1103,7 @@ Two suites. The C++ one tests the grammars and the classifier; the Python one te
 contract the rest of the front end is written against.
 
 ```bash
-make test     # 210 C++ tests, no dependencies
+make test     # 238 C++ tests, no dependencies
 pytest        # 43 Python tests: the contract, the telephone cases, the properties
 ```
 
@@ -946,9 +1115,10 @@ pytest        # 43 Python tests: the contract, the telephone cases, the properti
 == clock_tests           times, with a round-trip property over the whole day
 == lexical_tests         decades, abbreviations, acronyms, Roman numerals, ranges
 == pipeline_tests        Scalpel bridge, CLASSIFY, end-to-end normalisation
+== sales_tests           sales speech, and the default output it must not disturb
 ```
 
-210 tests. The grammar suites test a cascade on its own, so a case there says what a machine
+238 tests. The grammar suites test a cascade on its own, so a case there says what a machine
 can read and write; where two classes want the same span, the arbitration is the classifier's
 and lives in `pipeline_tests` instead, as does whether a one-directional class is offered at
 all in ITN, which is a property of the registry rather than of any grammar.
@@ -1001,7 +1171,9 @@ sayso/
 ├── abbrev.h/.cpp           # lexical abbreviations   - speaking only
 ├── letters.h/.cpp          # dotted acronyms         - speaking only
 ├── telephone.h/.cpp        # hyphen-joined serials   - speaking only
-├── style.h                 # the one option a caller has: a page's reading or a voice's
+├── style.h                 # a page's reading or a voice's
+├── domain.h                # which vocabulary of spoken shapes a caller is handing Sayso
+├── sales.h/.cpp            # sales speech, and the refusal  - writing only
 ├── proper.h/.cpp           # the capitalised-word machinery ADDRESS, NAME and STATE share
 ├── addresses.h/.cpp        # street addresses        - speaking only
 ├── names.h/.cpp            # titles, initials, suffixes - speaking only
@@ -1013,7 +1185,7 @@ sayso/
 ├── report.h/.cpp           # the pipeline contract's StageResult, as JSON
 ├── property.h              # seeded property-test harness with shrinking
 ├── sayso_main.cpp          # CLI
-├── *_tests.cpp             # seven test binaries
+├── *_tests.cpp             # eight test binaries
 ├── docs/DECISIONS.md       # every design call, with its alternative and rationale
 ├── src/sayso/              # the Python package; a wrapper, not a second implementation
 │   ├── api.py                # run(text, style="phone") -> StageResult
@@ -1021,11 +1193,14 @@ sayso/
 │   ├── evaluate.py           # the telephone cases, scored
 │   └── binary.py             # finds the compiled verbaliser, and builds it once if absent
 ├── tests/                  # pytest: the contract, the cases, the round-trip properties
-│   └── data/phone_cases.tsv  # 306 rows, hand-checked, not generated
+│   ├── data/phone_cases.tsv  # 306 rows, hand-checked, not generated
+│   └── data/sales_cases.tsv  # 70 rows, the same way, limitations included
 └── eval/
     ├── eval_main.cpp         # accuracy both directions, per class, throughput
     ├── generate_slice.cpp    # synthetic slice, from an independent verbaliser
     ├── convert_google_tn.py  # raw Google TN shard -> slice format
+    ├── score_sales.py        # a sales TSV, scored; misses split by how wrong
+    ├── check_default_unchanged.sh  # the byte-identical check, against a ref
     └── nemo_compare.py       # the same slice scored by NeMo; dev deps live here
 ```
 
@@ -1038,7 +1213,10 @@ sayso/
   nothing in a finite-state grammar can tell the ordinal from the verb. The natural shape is
   to have CLASSIFY emit an n-best lattice rather than a single best path, and rerank it with a
   contextual model, which keeps the grammars as the source of what is *possible* and lets the
-  model choose only among things that already are.
+  model choose only among things that already are. [Sales speech](#sales-speech) is the first
+  instance of that shape built, with a handful of lexical cues standing in for the model, and
+  it says which half is the hard one: putting the cue inside the span needed nothing new from
+  the engine, and *declining* a span needed a pass, because a best-path decoder cannot.
 - **More semiotic classes.** Eight were added after the first four, and none of them needed
   anything new from the engine or CLASSIFY, which was the architecture's claim, now tested.
   What is left is `TELEPHONE`, `ADDRESS` and `ELECTRONIC`: 1.9% of semiotic tokens between

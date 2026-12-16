@@ -311,16 +311,6 @@ std::string figure_in(const std::string& reading) {
     return reading.substr(at, end - at);
 }
 
-// How many tokens of a span are a weak cue in front of the figure, or zero if
-// the span does not open with one.
-//
-// The count is what makes the clock test exact, and it has to be exact. A
-// bare hour is a clock time all by itself -- TIME reads "twelve" as 12:00,
-// writing minutes it was not told about, at kBareHourPenalty -- so "any clock
-// reading somewhere inside the span" matches almost every figure there is, and
-// "do it for twelve four" was refused on the strength of 12:00 and 4:00, which
-// are readings of its halves and of nothing anybody said. A rival has to
-// account for the whole figure to be a rival.
 // Whether a figure continues a number somebody was already saying.
 //
 // "a hundred and fifty grand" is one number in the British style, and its tail
@@ -341,6 +331,16 @@ bool continues_a_number(const std::vector<Token>& tokens, size_t begin) {
            before == "billion";
 }
 
+// How many tokens of a span are a weak cue in front of the figure, or zero if
+// the span does not open with one.
+//
+// The count is what makes the clock test exact, and it has to be exact. A
+// bare hour is a clock time all by itself -- TIME reads "twelve" as 12:00,
+// writing minutes it was not told about, at kBareHourPenalty -- so "any clock
+// reading somewhere inside the span" matches almost every figure there is, and
+// "do it for twelve four" was refused on the strength of 12:00 and 4:00, which
+// are readings of its halves and of nothing anybody said. A rival has to
+// account for the whole figure to be a rival.
 size_t weak_cue_tokens(const std::string& source) {
     std::string folded = fold_case(source);
     size_t longest = 0, words = 0;
