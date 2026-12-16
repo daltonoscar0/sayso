@@ -18,8 +18,11 @@
 //
 // What a figure *means* is not in the figure. "two fifty" is $250 in a quote
 // and ten to three on a calendar, and the evidence is in the words beside it:
-// "a month", "down", "off" say money; "at", "by" say clock. A Sayso grammar
-// sees only its own span, so the cue goes *inside* the span -- the answer
+// "a month", "down", "off" say money. There is no table of clock cues to go
+// with them, and there does not need to be one -- a figure with no price cue
+// anywhere is left to the general grammars, which read "meet me at two fifty"
+// as a clock already. A Sayso grammar sees only its own span, so the cue that
+// *is* read goes *inside* the span -- the answer
 // ADDRESS and NAME already give, for the same reason, by claiming the street
 // name in front of the suffix and the surname behind the title. A cued branch
 // reads the cue, and the classifier's lattice prices it against TIME and

@@ -108,15 +108,21 @@ const std::vector<Grammar>& grammars(DateSpeech speech, Style style, Domain doma
         build(DateSpeech::PreserveWrittenOrder, Style::Plain, Domain::General);
     static const std::vector<Grammar> preserving_phone =
         build(DateSpeech::PreserveWrittenOrder, Style::Phone, Domain::General);
-    static const std::vector<Grammar> sales_canonical_plain =
-        build(DateSpeech::Canonical, Style::Plain, Domain::Sales);
-    static const std::vector<Grammar> sales_canonical_phone =
-        build(DateSpeech::Canonical, Style::Phone, Domain::Sales);
-    static const std::vector<Grammar> sales_preserving_plain =
-        build(DateSpeech::PreserveWrittenOrder, Style::Plain, Domain::Sales);
-    static const std::vector<Grammar> sales_preserving_phone =
-        build(DateSpeech::PreserveWrittenOrder, Style::Phone, Domain::Sales);
+    // The sales registries are declared *inside* the branch, which is not
+    // cosmetic. A function-local static is built the first time control reaches
+    // its declaration, so four more of them up here would have built the sales
+    // grammars on the first call a general-domain process made, charging every
+    // caller of the default for a feature it had not asked for. In here they
+    // are built on the first sales call and never otherwise.
     if (domain == Domain::Sales) {
+        static const std::vector<Grammar> sales_canonical_plain =
+            build(DateSpeech::Canonical, Style::Plain, Domain::Sales);
+        static const std::vector<Grammar> sales_canonical_phone =
+            build(DateSpeech::Canonical, Style::Phone, Domain::Sales);
+        static const std::vector<Grammar> sales_preserving_plain =
+            build(DateSpeech::PreserveWrittenOrder, Style::Plain, Domain::Sales);
+        static const std::vector<Grammar> sales_preserving_phone =
+            build(DateSpeech::PreserveWrittenOrder, Style::Phone, Domain::Sales);
         if (speech == DateSpeech::Canonical)
             return style == Style::Phone ? sales_canonical_phone
                                          : sales_canonical_plain;
