@@ -106,16 +106,19 @@ const std::vector<Unit>& units() {
     return table;
 }
 
-Wfst build_measure() {
-    // Cardinals and decimals both count as amounts; a decimal is never
-    // singular, so it only ever reaches the plural branch.
-    const Wfst& amount = number_or_decimal_fst();
+// Everything that may follow an amount: a separator, the unit, and the unit
+// word in one grammatical number.
+//
+// Concatenation distributes over union, so the amount is concatenated onto the
+// *union* of the unit tails rather than onto each of them. Written the obvious
+// way round, thirty-odd units mean thirty-odd copies of the cardinal and
+// decimal machines, and that one difference is most of what this grammar costs
+// to compose against a span.
+struct Tails {
+    Wfst singular, plural;
+};
 
-    // Concatenation distributes over union, so the amount is concatenated onto
-    // the *union* of the unit tails rather than onto each of them. Written the
-    // obvious way round, thirty-odd units mean thirty-odd copies of the
-    // cardinal and decimal machines, and that one difference is most of what
-    // this grammar costs to compose against a span.
+Tails build_tails() {
     std::vector<Wfst> singular_tails, plural_tails;
     for (const Unit& u : units()) {
         Wfst separator =
@@ -142,18 +145,33 @@ Wfst build_measure() {
         plural_tails.push_back(concat_of({separator, symbol,
                                           words_out(u.plural, kPluralPreferenceMargin)}));
     }
+    return {union_of(singular_tails), union_of(plural_tails)};
+}
+
+const Tails& tails() {
+    static const Tails built = build_tails();
+    return built;
+}
+
+Wfst build_measure() {
+    // Cardinals and decimals both count as amounts; a decimal is never
+    // singular, so it only ever reaches the plural branch.
+    const Wfst& amount = number_or_decimal_fst();
+
     // A measurement may be negative. Every sibling numeric grammar carries the
     // sign and this one did not, so "-56 kg" left its hyphen to PLAIN, which
     // copied it through welded to the first spoken word: "-fifty-six
     // kilograms". A signed amount is never "one", so the sign goes on the
     // plural branch only.
     return connect(union_of({
-        concat_of({rule("1", {"one"}), union_of(singular_tails)}),
-        concat_of({optional_sign_fst(), amount, union_of(plural_tails)}),
+        concat_of({rule("1", {"one"}), tails().singular}),
+        concat_of({optional_sign_fst(), amount, tails().plural}),
     }));
 }
 
 }  // namespace
+
+const Wfst& measure_plural_tails_fst() { return tails().plural; }
 
 const Wfst& measure_core_fst() {
     static const Wfst core = build_measure();

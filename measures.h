@@ -26,4 +26,15 @@ const Cascade& measure_grammar();
 // operand of "1-2%" and "21-26mm" carries the unit for both halves.
 const Wfst& measure_core_fst();
 
+// The unit tails alone: the separator, the unit's written spellings and its
+// plural spoken form, with no amount in front of them.
+//
+// For a grammar that reads an amount shape this one does not. The sales
+// grammar is the one that does -- "twenty two hundred square feet" is a
+// measure whose figure no cardinal machine can parse -- and the alternative
+// was a second copy of a forty-entry table that would then have to be kept in
+// step with this one. The singular tail is not exposed because it only ever
+// follows an amount of exactly one, which every caller already reads itself.
+const Wfst& measure_plural_tails_fst();
+
 }  // namespace sayso

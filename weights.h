@@ -466,4 +466,48 @@ constexpr float kStateEntry = 0.1f;
 // has a one-digit second group and every group in this grammar is fixed width.
 constexpr float kPhoneEntry = 0.09f;
 
+// ---- Sales speech -----------------------------------------------------------
+//
+// Opt-in, ITN only, and nothing below is reachable under Domain::General. See
+// domain.h for why it is an option and sales.h for what the grammar reads.
+
+// Cheap, because every branch of this grammar has read a cue or a unit that no
+// other class read, so it is composite in exactly the sense MONEY and ADDRESS
+// are: it must undercut the sum of the parts it replaces, and the parts here
+// are a number class plus one or more PLAIN words at 1.0 a character. The
+// margin against those is enormous; what this cost actually has to do is lose
+// to MONEY and MEASURE wherever they can read the same span, since where both
+// fit they have read the figure the ordinary way.
+constexpr float kSalesEntry = 0.06f;
+
+// The sales shapes, priced against each other rather than against the world.
+//
+// A figure said with "hundred" in it is unambiguous and free. A figure said
+// with the scale word left out is a guess about which scale was meant, and the
+// two guesses are not equally safe: "twelve four" has no other reading at all,
+// while "two fifty" competes with a clock, a year and a bare pair of numbers,
+// so the elided pair pays the most.
+constexpr float kSalesThousandsHundreds = 0.05f;
+constexpr float kSalesElidedPair = 0.1f;
+
+// The cents reading of an elided pair, as its own registry entry so that both
+// readings reach the lattice. A grammar answers once per span, so two readings
+// of one span need two grammars; see sales.h.
+//
+// A hair above the elided integer's total, which is what makes the integer win
+// the lattice. The winner is discarded either way -- every span this grammar
+// reads is a span the integer grammar also reads, so resolve_sales() always
+// finds the pair and always refuses it -- but a coin flip between two
+// registry entries would change between builds.
+constexpr float kSalesCentsEntry = kSalesEntry + kSalesElidedPair + 0.01f;
+
+// How close a second reading has to be before the span is refused rather than
+// decided. Generous on purpose: a wrong price is worse than an unformatted
+// one, so this is the one weight in the file tuned to lose competitions.
+constexpr float kSalesAmbiguityMargin = 0.25f;
+
+// "bucks" for dollars, "zero" or "o" for a dictated nought. Read, never
+// written, the usual hair.
+constexpr float kSalesSlangPenalty = 0.05f;
+
 }  // namespace sayso

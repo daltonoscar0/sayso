@@ -7,6 +7,7 @@ quantity_tests
 clock_tests
 lexical_tests
 pipeline_tests
+sales_tests
 
 # Object files
 *.o
