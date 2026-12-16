@@ -18,14 +18,19 @@
 
 #include "../Scalpel/token.h"
 #include "dates.h"
+#include "domain.h"
 #include "style.h"
 #include "wfst.h"
 
 namespace sayso {
 
+// SALES and AMBIGUOUS are reachable only under Domain::Sales and only in ITN;
+// see domain.h and sales.h. AMBIGUOUS is not a grammar at all -- no registry
+// entry carries it -- it is what a span becomes when the evidence does not
+// settle it, and its output is always the words that were said.
 enum class SemioticClass {
     PLAIN, CARDINAL, ORDINAL, DECIMAL, FRACTION, MONEY, MEASURE, DATE, TIME, DECADE, ABBREV, LETTERS, RANGE, TELEPHONE,
-    ADDRESS, STATE, PHONE, NAME
+    ADDRESS, STATE, PHONE, NAME, SALES, AMBIGUOUS
 };
 const char* class_name(SemioticClass c);
 
@@ -38,6 +43,9 @@ struct Segment {
     std::string source;
     std::string output;
     float cost = 0.0f;
+    // The readings an AMBIGUOUS span was left alone rather than choose between.
+    // Empty on every other segment, and only ever filled in the sales domain.
+    std::vector<std::string> candidates;
 };
 
 // One reading a grammar offered for one span, whether or not it won.
@@ -84,20 +92,29 @@ struct Grammar {
     // apart. It is one flag rather than a second pipeline, the same span,
     // interned twice.
     bool wants_case = false;
+    // The mirror of `speaking_only`, and the same argument run the other way.
+    // A class here must not be read *forwards*: the sales grammar reads elided
+    // speech back into figures, and there is no corresponding verbalisation,
+    // since nothing about "$250" says a voice elided anything. Style already
+    // covers the reading a voice gives a written amount.
+    bool writing_only = false;
 };
-// The registry depends on the date option and the style option, each of which
-// selects between two cascades that share their machinery. Everything else in
-// it is shared across all four.
+// The registry depends on the date option, the style option and the domain,
+// each of which selects between two cascades that share their machinery.
+// Everything else in it is shared across all eight.
 const std::vector<Grammar>& grammars(
-    DateSpeech speech = DateSpeech::Canonical, Style style = Style::Plain);
+    DateSpeech speech = DateSpeech::Canonical, Style style = Style::Plain,
+    Domain domain = Domain::General);
 
 // `considered`, when given, receives every reading the lattice weighed, in the
 // order they were offered. Collecting them costs a copy per candidate arc and
-// is off by default, since the pipeline never wants them.
+// is off by default, since the pipeline never wants them -- except in the sales
+// domain, where resolve_sales() reads the alternatives to decide what to refuse.
 std::vector<Segment> classify(const std::string& input,
                               const std::vector<Token>& tokens, Direction dir,
                               DateSpeech speech = DateSpeech::Canonical,
                               Style style = Style::Plain,
+                              Domain domain = Domain::General,
                               std::vector<Reading>* considered = nullptr);
 
 // Longest span, in tokens, a class may claim. The two directions differ by a

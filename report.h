@@ -19,7 +19,15 @@
 namespace sayso {
 
 // One JSON document, on one line, for one line of input.
+//
+// `domain` changes what the pipeline decides, not the shape of the document.
+// Under Domain::Sales a decision may carry `"kind":"sales"`, which is a new
+// value in a field that was always a free string, and a span the sales pass
+// refused is not a decision at all -- its output is its own words, so it drops
+// out of `decisions` by the rule that was already there. No key is added,
+// removed or renamed.
 std::string stage_result_json(const std::string& input, Direction dir,
-                              DateSpeech speech, Style style);
+                              DateSpeech speech, Style style,
+                              Domain domain = Domain::General);
 
 }  // namespace sayso

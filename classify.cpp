@@ -16,6 +16,7 @@
 #include "numbers.h"
 #include "phones.h"
 #include "ranges.h"
+#include "sales.h"
 #include "states.h"
 #include "telephone.h"
 #include "text.h"
@@ -43,19 +44,22 @@ const char* class_name(SemioticClass c) {
         case SemioticClass::STATE:    return "STATE";
         case SemioticClass::PHONE:    return "PHONE";
         case SemioticClass::NAME:     return "NAME";
+        case SemioticClass::SALES:    return "SALES";
+        case SemioticClass::AMBIGUOUS: return "AMBIGUOUS";
         case SemioticClass::PLAIN:    break;
     }
     return "PLAIN";
 }
 
-const std::vector<Grammar>& grammars(DateSpeech speech, Style style) {
+const std::vector<Grammar>& grammars(DateSpeech speech, Style style, Domain domain) {
     // Ordered most specific first; the order is cosmetic, the entry costs do
-    // the deciding. Four registries over two binary options, differing only in
-    // which date and which style cascade they point at. Every grammar behind
-    // them is a function-local static built once, so the four share their
-    // machines and only the pointers differ.
-    auto build = [](DateSpeech order, Style voice) {
-        return std::vector<Grammar>{
+    // the deciding. Eight registries over three binary options, differing only
+    // in which date and which style cascade they point at and whether the sales
+    // grammars are in them at all. Every grammar behind them is a
+    // function-local static built once, so the eight share their machines and
+    // only the pointers differ.
+    auto build = [](DateSpeech order, Style voice, Domain market) {
+        std::vector<Grammar> registry{
         {SemioticClass::MONEY,    &money_grammar(voice), kMoneyEntry},
         {SemioticClass::DATE,     &date_grammar(order), kDateEntry},
         {SemioticClass::TIME,     &time_grammar(voice), kTimeEntry},
@@ -80,15 +84,45 @@ const std::vector<Grammar>& grammars(DateSpeech speech, Style style) {
         {SemioticClass::STATE,    &state_grammar(),    kStateEntry,   true, true},
         {SemioticClass::PHONE,    &phone_grammar(voice), kPhoneEntry, true, true},
         };
+        // Appended rather than inserted, so that under Domain::General the
+        // registry is the one it has always been, index for index. The span
+        // cache is keyed by position in this vector.
+        //
+        // Two entries carry SemioticClass::SALES, which is unusual and
+        // deliberate: a grammar answers once per span, so the two readings of
+        // "fourteen ninety nine" need two grammars to both reach the lattice.
+        // They are one class because they are one decision; see sales.h.
+        if (market == Domain::Sales) {
+            registry.push_back({SemioticClass::SALES, &sales_grammar(),
+                                kSalesEntry, false, false, true});
+            registry.push_back({SemioticClass::SALES, &sales_cents_grammar(),
+                                kSalesCentsEntry, false, false, true});
+        }
+        return registry;
     };
     static const std::vector<Grammar> canonical_plain =
-        build(DateSpeech::Canonical, Style::Plain);
+        build(DateSpeech::Canonical, Style::Plain, Domain::General);
     static const std::vector<Grammar> canonical_phone =
-        build(DateSpeech::Canonical, Style::Phone);
+        build(DateSpeech::Canonical, Style::Phone, Domain::General);
     static const std::vector<Grammar> preserving_plain =
-        build(DateSpeech::PreserveWrittenOrder, Style::Plain);
+        build(DateSpeech::PreserveWrittenOrder, Style::Plain, Domain::General);
     static const std::vector<Grammar> preserving_phone =
-        build(DateSpeech::PreserveWrittenOrder, Style::Phone);
+        build(DateSpeech::PreserveWrittenOrder, Style::Phone, Domain::General);
+    static const std::vector<Grammar> sales_canonical_plain =
+        build(DateSpeech::Canonical, Style::Plain, Domain::Sales);
+    static const std::vector<Grammar> sales_canonical_phone =
+        build(DateSpeech::Canonical, Style::Phone, Domain::Sales);
+    static const std::vector<Grammar> sales_preserving_plain =
+        build(DateSpeech::PreserveWrittenOrder, Style::Plain, Domain::Sales);
+    static const std::vector<Grammar> sales_preserving_phone =
+        build(DateSpeech::PreserveWrittenOrder, Style::Phone, Domain::Sales);
+    if (domain == Domain::Sales) {
+        if (speech == DateSpeech::Canonical)
+            return style == Style::Phone ? sales_canonical_phone
+                                         : sales_canonical_plain;
+        return style == Style::Phone ? sales_preserving_phone
+                                     : sales_preserving_plain;
+    }
     if (speech == DateSpeech::Canonical)
         return style == Style::Phone ? canonical_phone : canonical_plain;
     return style == Style::Phone ? preserving_phone : preserving_plain;
@@ -159,7 +193,7 @@ struct Candidate {
 
 std::vector<Segment> classify(const std::string& input,
                               const std::vector<Token>& tokens, Direction dir,
-                              DateSpeech speech, Style style,
+                              DateSpeech speech, Style style, Domain domain,
                               std::vector<Reading>* considered) {
     std::vector<Segment> result;
     size_t n = tokens.size();
@@ -224,13 +258,18 @@ std::vector<Segment> classify(const std::string& input,
 
         std::string key = std::string(1, dir == Direction::TTS ? 't' : 'i') +
                           (speech == DateSpeech::Canonical ? 'c' : 'p') +
-                          (style == Style::Phone ? 'v' : 'w') + "\t" + longest;
+                          (style == Style::Phone ? 'v' : 'w') +
+                          (domain == Domain::Sales ? 's' : 'g') + "\t" + longest;
         auto hit = cache.find(key);
         if (hit == cache.end()) {
             SpanReadings entry;
-            entry.reserve(grammars(speech, style).size());
-            for (const Grammar& grammar : grammars(speech, style)) {
+            entry.reserve(grammars(speech, style, domain).size());
+            for (const Grammar& grammar : grammars(speech, style, domain)) {
                 if (dir == Direction::ITN && grammar.speaking_only) {
+                    entry.emplace_back();
+                    continue;
+                }
+                if (dir == Direction::TTS && grammar.writing_only) {
                     entry.emplace_back();
                     continue;
                 }
@@ -261,8 +300,8 @@ std::vector<Segment> classify(const std::string& input,
             hit = cache.emplace(std::move(key), std::move(entry)).first;
         }
 
-        for (size_t g = 0; g < grammars(speech, style).size(); ++g) {
-            const Grammar& grammar = grammars(speech, style)[g];
+        for (size_t g = 0; g < grammars(speech, style, domain).size(); ++g) {
+            const Grammar& grammar = grammars(speech, style, domain)[g];
             const Readings& readings = hit->second[g];
 
             for (size_t k = 1; k + i <= last; ++k) {

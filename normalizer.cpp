@@ -1,10 +1,22 @@
 #include "normalizer.h"
 
+#include "sales.h"
 #include "text.h"
 
 namespace sayso {
 
 namespace {
+
+// Whether this pass has to read its own alternatives back.
+//
+// Only the sales domain does, and only in the direction it exists in. A
+// best-path decoder cannot decline a span, so the one thing CLASSIFY cannot
+// express -- "these two readings are too close to call, leave the words alone"
+// -- is decided afterwards, from the readings the lattice already weighed. See
+// sales.h for why that is a pass rather than a weight.
+bool reranks(Direction dir, Domain domain) {
+    return domain == Domain::Sales && dir == Direction::ITN;
+}
 
 // The serialiser, in one place. Every segment knows the byte range it came
 // from, so the text between segments is copied through verbatim and only the
@@ -92,22 +104,32 @@ std::string serialise(const std::string& input,
 }  // namespace
 
 std::vector<Segment> analyse(const std::string& input, Direction dir,
-                             DateSpeech speech, Style style) {
-    return classify(input, tokenize(input), dir, speech, style);
+                             DateSpeech speech, Style style, Domain domain) {
+    std::vector<Token> tokens = tokenize(input);
+    if (!reranks(dir, domain))
+        return classify(input, tokens, dir, speech, style, domain);
+    std::vector<Reading> considered;
+    std::vector<Segment> segments =
+        classify(input, tokens, dir, speech, style, domain, &considered);
+    resolve_sales(tokens, segments, considered);
+    return segments;
 }
 
 std::string normalize(const std::string& input, Direction dir,
-                      DateSpeech speech, Style style) {
-    std::vector<Segment> segments = analyse(input, dir, speech, style);
+                      DateSpeech speech, Style style, Domain domain) {
+    std::vector<Segment> segments = analyse(input, dir, speech, style, domain);
     if (segments.empty()) return input;
     return serialise(input, segments, nullptr);
 }
 
 Analysis analyse_fully(const std::string& input, Direction dir,
-                       DateSpeech speech, Style style) {
+                       DateSpeech speech, Style style, Domain domain) {
     Analysis analysis;
-    analysis.segments =
-        classify(input, tokenize(input), dir, speech, style, &analysis.considered);
+    std::vector<Token> tokens = tokenize(input);
+    analysis.segments = classify(input, tokens, dir, speech, style, domain,
+                                 &analysis.considered);
+    if (reranks(dir, domain))
+        resolve_sales(tokens, analysis.segments, analysis.considered);
     if (analysis.segments.empty()) {
         analysis.output = input;
         return analysis;

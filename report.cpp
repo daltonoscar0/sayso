@@ -103,8 +103,8 @@ std::vector<const Reading*> losers(const Segment& winner,
 }  // namespace
 
 std::string stage_result_json(const std::string& input, Direction dir,
-                              DateSpeech speech, Style style) {
-    Analysis analysis = analyse_fully(input, dir, speech, style);
+                              DateSpeech speech, Style style, Domain domain) {
+    Analysis analysis = analyse_fully(input, dir, speech, style, domain);
 
     std::string json = "{";
     json += "\"stage\":\"sayso\",";

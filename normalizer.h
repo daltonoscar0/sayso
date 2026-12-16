@@ -16,13 +16,15 @@ namespace sayso {
 
 std::string normalize(const std::string& input, Direction dir,
                       DateSpeech speech = DateSpeech::Canonical,
-                      Style style = Style::Plain);
+                      Style style = Style::Plain,
+                      Domain domain = Domain::General);
 
 // Same pipeline, but hands back the tagging as well, used by the CLI's
 // --explain mode and by the evaluation harness's per-class scoring.
 std::vector<Segment> analyse(const std::string& input, Direction dir,
                              DateSpeech speech = DateSpeech::Canonical,
-                             Style style = Style::Plain);
+                             Style style = Style::Plain,
+                             Domain domain = Domain::General);
 
 // Where a segment's output landed in the finished string.
 //
@@ -48,6 +50,7 @@ struct Analysis {
 
 Analysis analyse_fully(const std::string& input, Direction dir,
                        DateSpeech speech = DateSpeech::Canonical,
-                       Style style = Style::Plain);
+                       Style style = Style::Plain,
+                       Domain domain = Domain::General);
 
 }  // namespace sayso
