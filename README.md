@@ -529,7 +529,10 @@ a set written independently of the implementation belongs here:
 | set | n | correct | of which wrong prices |
 |---|---:|---:|---:|
 | `tests/data/sales_cases.tsv`, written alongside the grammar | 70 | 94.3% | 0 |
-| _held-out set, written independently_ | _TBD_ | _TBD_ | _TBD_ |
+| _held-out set, written independently_ | — | _not yet run_ | _not yet run_ |
+
+The 70 cases above were written alongside the code, by the same hand and against the same
+intuitions, so nothing in them is evidence about unseen phrasing.
 
 The split between the two kinds of miss is the number to watch rather than the total. The
 feature is built on *a wrong price is worse than an unformatted one*, so the left-alone column
